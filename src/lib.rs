@@ -45,6 +45,8 @@ mod gcd;
 mod log;
 mod modular;
 mod mul;
+#[cfg(any(target_os = "openvm", openvm_intrinsics))]
+mod openvm;
 mod pow;
 mod root;
 mod special;

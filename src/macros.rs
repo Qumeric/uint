@@ -229,6 +229,45 @@ macro_rules! as_primitives {
     };
 }
 
+/// Defines an inherent method that OpenVM proves with a single 256-bit
+/// instruction.
+///
+/// `native` runs when the operands are 256 bits wide, which
+/// [`is_u256`](crate::openvm::is_u256) decides at compile time per
+/// instantiation; every other width, and every other target, calls `$portable`
+/// instead.
+///
+/// `extern "C"` calls are forbidden in a `const fn`, so the method gives up
+/// `const` on OpenVM and keeps it everywhere else. `$portable` stays `const` on
+/// every target and is what callers inside this crate use when they are
+/// themselves `const`.
+macro_rules! openvm_specialized {
+    (
+        $(#[$attr:meta])*
+        pub const fn $name:ident($self:ident $(, $arg:ident: $ty:ty)*) -> $ret:ty = $portable:ident;
+        native = $native:expr;
+    ) => {
+        $(#[$attr])*
+        #[cfg(not(any(target_os = "openvm", openvm_intrinsics)))]
+        pub const fn $name($self $(, $arg: $ty)*) -> $ret {
+            $self.$portable($($arg),*)
+        }
+
+        $(#[$attr])*
+        ///
+        /// Note: on OpenVM this is not a `const fn`, because it dispatches to a native
+        /// 256-bit instruction.
+        #[cfg(any(target_os = "openvm", openvm_intrinsics))]
+        pub fn $name($self $(, $arg: $ty)*) -> $ret {
+            if crate::openvm::is_u256::<BITS, LIMBS>() {
+                // SAFETY: guarded on the operand width the instructions require.
+                return unsafe { $native };
+            }
+            $self.$portable($($arg),*)
+        }
+    };
+}
+
 #[cfg(test)]
 mod tests {
     // https://github.com/alloy-rs/ruint/issues/359

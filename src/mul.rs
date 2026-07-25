@@ -72,10 +72,17 @@ impl<const BITS: usize, const LIMBS: usize> Uint<BITS, LIMBS> {
         }
     }
 
-    /// Computes `self * rhs`, wrapping around at the boundary of the type.
+    openvm_specialized! {
+        /// Computes `self * rhs`, wrapping around at the boundary of the type.
+        #[inline(always)]
+        #[must_use]
+        pub const fn wrapping_mul(self, rhs: Self) -> Self = wrapping_mul_portable;
+        native = crate::openvm::wrapping_mul(&self, &rhs);
+    }
+
+    /// Computes `self * rhs` without the native OpenVM instruction.
     #[inline(always)]
-    #[must_use]
-    pub const fn wrapping_mul(self, rhs: Self) -> Self {
+    pub(crate) const fn wrapping_mul_portable(self, rhs: Self) -> Self {
         let mut result = Self::ZERO;
         algorithms::addmul_n(&mut result.limbs, self.as_limbs(), rhs.as_limbs());
         result.apply_mask();
@@ -108,7 +115,8 @@ impl<const BITS: usize, const LIMBS: usize> Uint<BITS, LIMBS> {
         let two = Self::const_from_u64(2);
         let mut correct_limbs = 1;
         while correct_limbs < LIMBS {
-            result = result.wrapping_mul(two.wrapping_sub(self.wrapping_mul(result)));
+            result =
+                result.wrapping_mul_portable(two.wrapping_sub(self.wrapping_mul_portable(result)));
             correct_limbs *= 2;
         }
         result.apply_mask();

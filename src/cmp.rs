@@ -25,7 +25,7 @@ impl<const BITS: usize, const LIMBS: usize> PartialOrd for Uint<BITS, LIMBS> {
     }
 
     cmp_fns! {
-        lt, <  => |a, b| algorithms::lt(a.as_limbs(), b.as_limbs()),
+        lt, <  => |a, b| a.limbs_lt(b),
         gt, >  => |a, b| Self::lt(b, a),
         ge, >= => |a, b| !Self::lt(a, b),
         le, <= => |a, b| !Self::lt(b, a),
@@ -39,7 +39,31 @@ impl<const BITS: usize, const LIMBS: usize> Ord for Uint<BITS, LIMBS> {
             u64(x, y) => return x.cmp(&y),
             u128(x, y) => return x.cmp(&y),
         });
+
+        #[cfg(any(target_os = "openvm", openvm_intrinsics))]
+        if crate::openvm::is_u256::<BITS, LIMBS>() {
+            // SAFETY: guarded on the operand width the instructions require.
+            return unsafe { crate::openvm::cmp(self, rhs) };
+        }
+
         algorithms::cmp(self.as_limbs(), rhs.as_limbs())
+    }
+}
+
+impl<const BITS: usize, const LIMBS: usize> Uint<BITS, LIMBS> {
+    /// Whether `self` is less than `other`, comparing the limbs directly.
+    ///
+    /// This backs `PartialOrd`, which the widths without a primitive equivalent
+    /// reach through [`algorithms::lt`].
+    #[inline]
+    fn limbs_lt(&self, other: &Self) -> bool {
+        #[cfg(any(target_os = "openvm", openvm_intrinsics))]
+        if crate::openvm::is_u256::<BITS, LIMBS>() {
+            // SAFETY: guarded on the operand width the instructions require.
+            return unsafe { crate::openvm::cmp(self, other) }.is_lt();
+        }
+
+        algorithms::lt(self.as_limbs(), other.as_limbs())
     }
 }
 

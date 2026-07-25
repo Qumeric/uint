@@ -66,6 +66,14 @@ unnameable-types = "warn"
 [workspace.lints.rustdoc]
 all = "warn"
 
+[lints.rust]
+# `openvm` is not in the built-in target list, and `openvm_intrinsics` opts a plain RISC-V target
+# into the OpenVM instruction bindings, which is how they are checked without the OpenVM toolchain.
+unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(openvm_intrinsics)',
+    'cfg(target_os, values("openvm"))',
+] }
+
 [dependencies]
 ruint-macro = { version = "1.2.1", path = "ruint-macro" }
 

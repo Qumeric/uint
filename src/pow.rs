@@ -120,11 +120,11 @@ impl<const BITS: usize, const LIMBS: usize> Uint<BITS, LIMBS> {
         while !exp.const_is_zero() {
             // Multiply by base
             if exp.bit(0) {
-                result = result.wrapping_mul(self);
+                result = result.wrapping_mul_portable(self);
             }
 
             // Square base
-            self = self.wrapping_mul(self);
+            self = self.wrapping_mul_portable(self);
             exp = exp.wrapping_shr(1);
         }
         result

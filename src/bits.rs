@@ -611,10 +611,18 @@ impl<const BITS: usize, const LIMBS: usize> Uint<BITS, LIMBS> {
         self.overflowing_shr(rhs).0
     }
 
-    /// Arithmetic shift right by `rhs` bits.
+    openvm_specialized! {
+        /// Arithmetic shift right by `rhs` bits.
+        #[inline]
+        #[must_use]
+        pub const fn arithmetic_shr(self, rhs: usize) -> Self = arithmetic_shr_portable;
+        native = crate::openvm::arithmetic_shr(&self, rhs);
+    }
+
+    /// Arithmetic shift right by `rhs` bits without the native OpenVM
+    /// instruction.
     #[inline]
-    #[must_use]
-    pub const fn arithmetic_shr(self, rhs: usize) -> Self {
+    pub(crate) const fn arithmetic_shr_portable(self, rhs: usize) -> Self {
         if BITS == 0 {
             return Self::ZERO;
         }
@@ -830,7 +838,13 @@ macro_rules! impl_shift {
             #[inline(always)]
             #[allow(clippy::cast_possible_truncation)]
             fn shl(self, rhs: $u) -> Self::Output {
-                self.wrapping_shl(rhs as usize)
+                let rhs = rhs as usize;
+                #[cfg(any(target_os = "openvm", openvm_intrinsics))]
+                if crate::openvm::is_u256::<BITS, LIMBS>() {
+                    // SAFETY: guarded on the operand width the instructions require.
+                    return unsafe { crate::openvm::wrapping_shl(&self, rhs) };
+                }
+                self.wrapping_shl(rhs)
             }
         }
 
@@ -840,7 +854,13 @@ macro_rules! impl_shift {
             #[inline(always)]
             #[allow(clippy::cast_possible_truncation)]
             fn shr(self, rhs: $u) -> Self::Output {
-                self.wrapping_shr(rhs as usize)
+                let rhs = rhs as usize;
+                #[cfg(any(target_os = "openvm", openvm_intrinsics))]
+                if crate::openvm::is_u256::<BITS, LIMBS>() {
+                    // SAFETY: guarded on the operand width the instructions require.
+                    return unsafe { crate::openvm::wrapping_shr(&self, rhs) };
+                }
+                self.wrapping_shr(rhs)
             }
         }
     };
